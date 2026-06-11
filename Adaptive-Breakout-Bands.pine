@@ -12,6 +12,9 @@ htf_tf = input.timeframe("60", "HTF Timeframe")
 htf_rsi_len = input.int(14, "HTF RSI Length", minval=1)
 htf_rsi_long = input.int(50, "HTF RSI Long Threshold", minval=1, maxval=99)
 htf_rsi_short = input.int(50, "HTF RSI Short Threshold", minval=1, maxval=99)
+useSupertrend = input.bool(false, "Use Supertrend Filter")
+supertrend_len = input.int(10, "Supertrend ATR Length", minval=1)
+supertrend_mult = input.float(3.0, "Supertrend Multiplier", step=0.1)
 
 var float lower = na
 var float upper = na
@@ -64,10 +67,20 @@ visibleUpper = visibleSide <= 0 ? upper : na
 // HTF RSI bias
 htf_rsi = useHTF ? request.security(syminfo.tickerid, htf_tf, ta.rsi(close, htf_rsi_len)) : na
 
+// Supertrend (current timeframe) - unpack tuple from ta.supertrend
+[st, st_dir] = ta.supertrend(supertrend_mult, supertrend_len)
+upTrend =    plot(useSupertrend ? (st_dir < 0 ? st : na) : na, "Up Trend",   color = color.green, style = plot.style_linebr)
+downTrend =  plot(useSupertrend ? (st_dir < 0 ? na : st) : na, "Down Trend", color = color.red,   style = plot.style_linebr)
+bodyMiddle = plot(barstate.isfirst ? na : (open + close) / 2, "Body Middle",display = display.none)
+
+fill(bodyMiddle, upTrend,   title = "Uptrend background",   color = color.new(color.green, 90), fillgaps = false)
+fill(bodyMiddle, downTrend, title = "Downtrend background", color = color.new(color.red,   90), fillgaps = false)
+
+// Upper, Lower bands
 baseLowerPlot = plot(baseLower, "Base Lower", color=color.new(color.green, 0), offset=offset, linewidth=1, style = plot.style_stepline, linestyle=plot.linestyle_dotted, display = display.none)
 baseUpperPlot = plot(baseUpper, "Base Upper", color=color.new(color.red, 0), offset=offset, linewidth=1, style = plot.style_stepline, linestyle=plot.linestyle_dotted, display = display.none)
-upperPlot = plot(visibleUpper, "Upper", color=color.new(color.red, 0), offset=offset, linewidth=2, style = plot.style_linebr)
-lowerPlot = plot(visibleLower, "Lower", color=color.new(color.green, 0), offset=offset, linewidth=2, style = plot.style_linebr)
+upperPlot = plot(visibleUpper, "Upper", color=color.new(color.red, 0), offset=offset, linewidth=1, style = plot.style_linebr, linestyle=plot.linestyle_dotted)
+lowerPlot = plot(visibleLower, "Lower", color=color.new(color.green, 0), offset=offset, linewidth=1, style = plot.style_linebr, linestyle=plot.linestyle_dotted)
 fill(upperPlot, lowerPlot, color=color.rgb(33, 150, 243, 95), title="Background")
 
 plotshape(showBreakMarks and breakUpper, "Break Upper", shape.triangleup, location.belowbar, color=color.new(color.green, 0), size=size.tiny)
@@ -86,7 +99,7 @@ if breakUpper
     shortSL := na
     shortTP := na
 
-    if allowLong and strategy.position_size == 0 and (not useHTF or htf_rsi > htf_rsi_long)
+    if allowLong and strategy.position_size == 0 and (not useHTF or htf_rsi > htf_rsi_long) and (not useSupertrend or st_dir < 0)
         strategy.entry("Long", strategy.long)
         // compute stop (lower) and takeprofit based on RRR
         stop_price = lower
@@ -107,7 +120,7 @@ if breakLower
     longSL := na
     longTP := na
 
-    if allowShort and strategy.position_size == 0 and (not useHTF or htf_rsi < htf_rsi_short)
+    if allowShort and strategy.position_size == 0 and (not useHTF or htf_rsi < htf_rsi_short) and (not useSupertrend or st_dir > 0)
         strategy.entry("Short", strategy.short)
         // compute stop (upper) and takeprofit based on RRR
         stop_price = upper
