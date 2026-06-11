@@ -7,6 +7,11 @@ showBreakMarks = input.bool(true, "Show Break Marks")
 rrr = input.float(2.0, "RRR", step=0.1)
 allowLong = input.bool(true, "Allow Long")
 allowShort = input.bool(true, "Allow Short")
+useHTF = input.bool(true, "Use HTF Bias")
+htf_tf = input.timeframe("60", "HTF Timeframe")
+htf_rsi_len = input.int(14, "HTF RSI Length", minval=1)
+htf_rsi_long = input.int(50, "HTF RSI Long Threshold", minval=1, maxval=99)
+htf_rsi_short = input.int(50, "HTF RSI Short Threshold", minval=1, maxval=99)
 
 var float lower = na
 var float upper = na
@@ -56,6 +61,9 @@ else if breakUpper
 visibleLower = visibleSide >= 0 ? lower : na
 visibleUpper = visibleSide <= 0 ? upper : na
 
+// HTF RSI bias
+htf_rsi = useHTF ? request.security(syminfo.tickerid, htf_tf, ta.rsi(close, htf_rsi_len)) : na
+
 baseLowerPlot = plot(baseLower, "Base Lower", color=color.new(color.green, 0), offset=offset, linewidth=1, style = plot.style_stepline, linestyle=plot.linestyle_dotted, display = display.none)
 baseUpperPlot = plot(baseUpper, "Base Upper", color=color.new(color.red, 0), offset=offset, linewidth=1, style = plot.style_stepline, linestyle=plot.linestyle_dotted, display = display.none)
 upperPlot = plot(visibleUpper, "Upper", color=color.new(color.red, 0), offset=offset, linewidth=2, style = plot.style_linebr)
@@ -78,7 +86,7 @@ if breakUpper
     shortSL := na
     shortTP := na
 
-    if allowLong and na(longSL)
+    if allowLong and strategy.position_size == 0 and (not useHTF or htf_rsi > htf_rsi_long)
         strategy.entry("Long", strategy.long)
         // compute stop (lower) and takeprofit based on RRR
         stop_price = lower
@@ -99,7 +107,7 @@ if breakLower
     longSL := na
     longTP := na
 
-    if allowShort and na(shortSL)
+    if allowShort and strategy.position_size == 0 and (not useHTF or htf_rsi < htf_rsi_short)
         strategy.entry("Short", strategy.short)
         // compute stop (upper) and takeprofit based on RRR
         stop_price = upper
